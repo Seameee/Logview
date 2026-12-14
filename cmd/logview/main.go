@@ -16,6 +16,10 @@ import (
 	"sync/atomic"
 	"syscall"
 	"time"
+	// 嵌入 IANA 时区数据库：运行镜像（alpine 基础层）里没有 /usr/share/zoneinfo，
+	// 不嵌的话 LOG_TIMEZONE=Asia/Shanghai 会加载失败。只多约 450KB，换来
+	// 任何基础镜像下都能正确解析时区。
+	_ "time/tzdata"
 
 	"github.com/Seameee/Logview/internal/config"
 	"github.com/Seameee/Logview/internal/event"
