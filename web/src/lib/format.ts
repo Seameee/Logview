@@ -115,6 +115,20 @@ export function sourceLabel(event: LogEvent): string {
   return port === null ? event.source.addr : `${event.source.addr}:${port}`
 }
 
+/**
+ * displayVersion 把构建注入的版本串整理成左上角徽标的文本。
+ *
+ * 2.0.6 → v2.0.6；dev / 短哈希原样显示（给它们加 v 前缀只会误导）。
+ */
+export function displayVersion(raw: string): string {
+  const v = raw.trim()
+  if (v === '') return 'dev'
+  if (/^v\d+\.\d/.test(v)) return v
+  // 只有 2.0.6 这种语义化版本补 v；纯数字短哈希（179faa5）不能补。
+  if (/^\d+\.\d/.test(v)) return `v${v}`
+  return v
+}
+
 /** kindLabel 是事件类型的中文标签。 */
 export function kindLabel(kind: LogEvent['kind']): string {
   switch (kind) {

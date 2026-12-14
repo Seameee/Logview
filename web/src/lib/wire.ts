@@ -109,6 +109,20 @@ function oneOf<T extends string>(
   throw new WireError(`${path}: 取值不在允许范围`)
 }
 
+export interface VersionInfo {
+  readonly version: string
+  readonly revision: string | null
+}
+
+/** 校验 /api/version 的响应。 */
+export function parseVersion(value: unknown): VersionInfo {
+  const o = obj(value, 'version')
+  return {
+    version: str(o['version'], 'version.version'),
+    revision: strOrNull(o['revision'], 'version.revision'),
+  }
+}
+
 const EVENT_KINDS: readonly EventKind[] = [
   'connection',
   'auth_attempt',

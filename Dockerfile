@@ -39,6 +39,11 @@ ARG TARGETVARIANT
 
 WORKDIR /src
 
+# 版本号在编译期注入二进制，而不是只在镜像 label 里：页面左上角要显示它，
+# 而运行时读不到镜像 label。两个 ARG 在 runtime 阶段还会再声明一次（各阶段隔离）。
+ARG VERSION=dev
+ARG REVISION=unknown
+
 # 无第三方依赖，仍先拷 go.mod，保持缓存语义并显式声明模块路径。
 COPY go.mod ./
 COPY cmd/ ./cmd/
@@ -56,7 +61,9 @@ RUN set -eu; \
     esac; \
     test -f internal/server/dist/index.html; \
     CGO_ENABLED=0 GOOS="${TARGETOS}" GOARCH="${TARGETARCH}" GOARM="${goarm}" \
-      go build -trimpath -ldflags="-s -w" -o /out/logview ./cmd/logview
+      go build -trimpath \
+        -ldflags="-s -w -X main.version=${VERSION} -X main.revision=${REVISION}" \
+        -o /out/logview ./cmd/logview
 
 # ---------------------------------------------------------------- 运行镜像
 FROM ${RUNTIME_IMAGE} AS runtime

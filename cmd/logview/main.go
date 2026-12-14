@@ -29,6 +29,13 @@ import (
 // shutdownBudget 是收到信号后的有界关闭预算。
 const shutdownBudget = 5 * time.Second
 
+// version / revision 由构建脚本用 -ldflags "-X main.version=..." 注入；
+// 未注入时是 dev / unknown（直接 go run 或测试）。
+var (
+	version  = "dev"
+	revision = "unknown"
+)
+
 func main() {
 	logger := log.New(os.Stderr, "", log.LstdFlags|log.LUTC)
 
@@ -86,6 +93,8 @@ func main() {
 		Privacy:    info,
 		MaxClients: cfg.MaxSSEClients,
 		Logger:     logger,
+		Version:    version,
+		Revision:   revision,
 	})
 
 	httpSrv := &http.Server{

@@ -1,6 +1,6 @@
 // Package server 提供受白名单约束的 HTTP 入口。
 //
-// 只暴露三类端点：内嵌静态资源、GET /api/stream、GET /healthz。
+// 只暴露四类端点：内嵌静态资源、GET /api/stream、GET /api/version、GET /healthz。
 // 不提供文件浏览、下载、上传、shell 或任何出站请求。
 package server
 
@@ -32,6 +32,10 @@ type Options struct {
 	// Heartbeat 是 SSE 心跳间隔，默认 15 秒。
 	Heartbeat time.Duration
 	Logger    *log.Logger
+	// Version 是构建时注入的版本号（-ldflags -X main.version）；为空时按 dev。
+	Version string
+	// Revision 是构建时注入的 git 短哈希。
+	Revision string
 }
 
 // Server 是 HTTP 处理器。
@@ -43,6 +47,8 @@ type Server struct {
 	beat     time.Duration
 	log      *log.Logger
 	static   http.Handler
+	version  string
+	revision string
 }
 
 // New 构造服务器。static 为内嵌静态资源处理器。
@@ -59,6 +65,14 @@ func New(static http.Handler, opt Options) *Server {
 	if logger == nil {
 		logger = log.New(logDiscard{}, "", 0)
 	}
+	version := opt.Version
+	if version == "" {
+		version = "dev"
+	}
+	revision := opt.Revision
+	if revision == "" {
+		revision = "unknown"
+	}
 	return &Server{
 		hub:      opt.Hub,
 		follower: opt.Follower,
@@ -67,6 +81,8 @@ func New(static http.Handler, opt Options) *Server {
 		beat:     beat,
 		log:      logger,
 		static:   static,
+		version:  version,
+		revision: revision,
 	}
 }
 
@@ -85,6 +101,12 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		s.handleStream(w, r)
+	case "/api/version":
+		if r.Method != http.MethodGet && r.Method != http.MethodHead {
+			methodNotAllowed(w, http.MethodGet)
+			return
+		}
+		s.handleVersion(w, r)
 	case "/healthz":
 		if r.Method != http.MethodGet && r.Method != http.MethodHead {
 			methodNotAllowed(w, http.MethodGet)
@@ -147,6 +169,15 @@ func writeJSON(w http.ResponseWriter, code int, v any) {
 }
 
 // healthzBody 是健康检查响应。
+type versionBody struct {
+	Version  string `json:"version"`
+	Revision string `json:"revision"`
+}
+
+func (s *Server) handleVersion(w http.ResponseWriter, _ *http.Request) {
+	writeJSON(w, http.StatusOK, versionBody{Version: s.version, Revision: s.revision})
+}
+
 type healthzBody struct {
 	Status      string             `json:"status"`
 	Source      event.SourceStatus `json:"source"`

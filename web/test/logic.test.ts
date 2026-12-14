@@ -10,6 +10,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
 import {
+  displayVersion,
   eventBody,
   formatClock,
   formatDateTime,
@@ -185,6 +186,15 @@ test('时间按显式时区换算：UTC 与 Asia/Shanghai', () => {
   assert.equal(formatClock(utc, 'Asia/Shanghai'), '07:36:50')
   assert.equal(formatDateTime(utc, 'Asia/Shanghai'), '2026-12-16 07:36:50.680')
   assert.equal(formatDateTime(utc, 'UTC'), '2026-12-15 23:36:50.680')
+})
+
+test('displayVersion 给纯版本号加 v，dev/哈希原样显示', () => {
+  assert.equal(displayVersion('2.0.6'), 'v2.0.6')
+  assert.equal(displayVersion('v2.0.6'), 'v2.0.6')
+  assert.equal(displayVersion('dev'), 'dev')
+  assert.equal(displayVersion('179faa5'), '179faa5')
+  assert.equal(displayVersion('  '), 'dev')
+  assert.equal(displayVersion('v2.1.0-3-gabc1234-dirty'), 'v2.1.0-3-gabc1234-dirty')
 })
 
 test('时区名无效时回退本地时区而不是抛错', () => {

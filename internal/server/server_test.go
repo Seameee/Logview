@@ -518,3 +518,48 @@ func TestStaticHandlerContentTypesAndCaching(t *testing.T) {
 		t.Fatalf("index cache = %q, want no-cache（避免长久缓存旧入口）", cc)
 	}
 }
+
+func TestVersionEndpoint(t *testing.T) {
+	srv := New(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}), Options{
+		Version:  "v2.0.6",
+		Revision: "179faa5",
+	})
+
+	rec := httptest.NewRecorder()
+	srv.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/version", nil))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("code = %d", rec.Code)
+	}
+	var body struct {
+		Version  string `json:"version"`
+		Revision string `json:"revision"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	if body.Version != "v2.0.6" || body.Revision != "179faa5" {
+		t.Fatalf("body = %+v", body)
+	}
+
+	// 未注入时退化到 dev / unknown，而不是空串。
+	rec = httptest.NewRecorder()
+	New(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}), Options{}).
+		ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/version", nil))
+	body = struct {
+		Version  string `json:"version"`
+		Revision string `json:"revision"`
+	}{}
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	if body.Version != "dev" || body.Revision != "unknown" {
+		t.Fatalf("default body = %+v", body)
+	}
+
+	// 方法白名单与 /healthz 一致。
+	rec = httptest.NewRecorder()
+	srv.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/version", nil))
+	if rec.Code != http.StatusMethodNotAllowed {
+		t.Fatalf("POST code = %d", rec.Code)
+	}
+}

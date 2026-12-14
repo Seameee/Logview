@@ -7,7 +7,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
 import LogRow from './components/LogRow.vue'
 import ThemeToggle from './components/ThemeToggle.vue'
-import { formatDateTime, matchesQuery } from './lib/format'
+import { displayVersion, formatDateTime, matchesQuery } from './lib/format'
 import { StreamClient } from './lib/stream'
 import type { StreamPhase } from './lib/stream'
 import {
@@ -18,6 +18,7 @@ import {
 } from './lib/theme'
 import type { ThemeMode } from './lib/theme'
 import { EventWindow } from './lib/window'
+import { parseVersion } from './lib/wire'
 import type { LogEvent, PrivacyInfo, SourceStatus } from './lib/wire'
 
 const window_ = new EventWindow()
@@ -57,6 +58,29 @@ const selectedSource = computed(() => {
 })
 
 const isNarrow = ref(false)
+
+// 版本号来自 /api/version（构建时 -ldflags 注入二进制）。拿不到时保持 dev，
+// 不让一个次要信息阻塞页面。
+const appVersion = ref('dev')
+const appRevision = ref<string | null>(null)
+const versionLabel = computed(() => displayVersion(appVersion.value))
+let versionAbort: AbortController | null = null
+
+async function loadVersion(): Promise<void> {
+  versionAbort = new AbortController()
+  try {
+    const res = await fetch('/api/version', {
+      signal: versionAbort.signal,
+      headers: { Accept: 'application/json' },
+    })
+    if (!res.ok) return
+    const info = parseVersion(await res.json())
+    appVersion.value = info.version
+    appRevision.value = info.revision
+  } catch {
+    // 旧服务端或网络问题：保持 dev，不弹错。
+  }
+}
 
 // 显示时区：与 meta 行「时区」一栏和详情里的时间同源。privacy 还没到（SSE 首帧
 // 之前）时用服务端默认 UTC；snapshot 到达后会立刻变成 LOG_TIMEZONE 的值。
@@ -238,6 +262,7 @@ onMounted(() => {
   stopSystemTheme = onSystemThemeChange(() => {
     if (themeMode.value === 'system') applyTheme('system')
   })
+  void loadVersion()
   measure()
   window.addEventListener('keydown', onKeydown)
   window.addEventListener('resize', measure)
@@ -248,6 +273,7 @@ onMounted(() => {
 onBeforeUnmount(() => {
   client.close()
   stopSystemTheme?.()
+  versionAbort?.abort()
   window.removeEventListener('keydown', onKeydown)
   window.removeEventListener('resize', measure)
 })
@@ -268,7 +294,7 @@ watch(events, (list) => {
     <header class="bar">
       <div class="brand">
         <span class="brand__name">Logview</span>
-        <span class="brand__mark">v1.0</span>
+        <span class="brand__mark" :title="appRevision ? `commit ${appRevision}` : '版本号未注入'">{{ versionLabel }}</span>
       </div>
 
       <span data-testid="status" class="chip" :class="connectionClass">

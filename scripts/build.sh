@@ -69,7 +69,14 @@ if [ "$skip_tests" -eq 0 ]; then
 fi
 
 echo "==> 编译 Go 二进制"
+# 版本号进二进制，页面左上角直接显示它。优先 git describe（无 tag 时退化成短哈希），
+# 允许 VERSION 环境变量覆盖（容器构建里传 --build-arg）。
+ver="${VERSION:-$(git describe --tags --always --dirty 2>/dev/null || echo dev)}"
+rev="$(git rev-parse --short HEAD 2>/dev/null || echo unknown)"
+echo "    版本: $ver ($rev)"
 mkdir -p dist
-CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o dist/logview ./cmd/logview
+CGO_ENABLED=0 go build -trimpath \
+  -ldflags="-s -w -X main.version=${ver} -X main.revision=${rev}" \
+  -o dist/logview ./cmd/logview
 
 echo "完成: dist/logview"
