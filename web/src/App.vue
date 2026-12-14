@@ -323,8 +323,8 @@ watch(events, (list) => {
       </template>
     </div>
 
-    <!-- 历史不完整的提示已按需求移除；下面三条是真实风险，保留。 -->
-    <template v-if="resetReason !== null || lastError !== null || privacy?.detailsExposed === true">
+    <!-- 历史不完整的提示已按需求移除；详情已公开的提示也已移除（状态仍在上面 meta 行）。 -->
+    <template v-if="resetReason !== null || lastError !== null">
       <p v-if="resetReason !== null" class="notice">
         <span class="notice__icon" aria-hidden="true">!</span>
         <span>{{ resetReason }}</span>
@@ -332,10 +332,6 @@ watch(events, (list) => {
       <p v-if="lastError !== null" class="notice notice--error">
         <span class="notice__icon" aria-hidden="true">!</span>
         <span>连接问题：{{ lastError }}（正在自动重连）</span>
-      </p>
-      <p v-if="privacy?.detailsExposed === true" class="notice">
-        <span class="notice__icon" aria-hidden="true">!</span>
-        <span>详情已公开：本实例启用了 EXPOSE_LOG_DETAILS，任何能访问此页面的人都能看到正文与客户端版本。</span>
       </p>
     </template>
 
