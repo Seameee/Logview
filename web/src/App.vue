@@ -7,7 +7,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
 import LogRow from './components/LogRow.vue'
 import ThemeToggle from './components/ThemeToggle.vue'
-import { matchesQuery } from './lib/format'
+import { formatDateTime, matchesQuery } from './lib/format'
 import { StreamClient } from './lib/stream'
 import type { StreamPhase } from './lib/stream'
 import {
@@ -57,6 +57,10 @@ const selectedSource = computed(() => {
 })
 
 const isNarrow = ref(false)
+
+// 显示时区：与 meta 行「时区」一栏和详情里的时间同源。privacy 还没到（SSE 首帧
+// 之前）时用服务端默认 UTC；snapshot 到达后会立刻变成 LOG_TIMEZONE 的值。
+const displayTimeZone = computed(() => privacy.value?.timeZone ?? 'UTC')
 
 const statusLabel = computed(() => {
   const st = source.value
@@ -315,10 +319,8 @@ watch(events, (list) => {
         <span v-if="privacy.filterWordCount > 0">关键词 <b>{{ privacy.filterWordCount }}</b> 个</span>
         <span>详情：<b>{{ privacy.detailsExposed ? '已公开' : '已隐藏' }}</b></span>
         <span class="meta__sep" aria-hidden="true">·</span>
-        <span
-          :title="privacy.timeZoneExplicit ? '由 LOG_TIMEZONE 显式指定' : '未指定 LOG_TIMEZONE，默认按 UTC 解释'"
-        >
-          无时区时间按 <b>{{ privacy.timeZone }}</b> 解释{{ privacy.timeZoneExplicit ? '' : '（默认）' }}
+        <span :title="privacy.timeZoneExplicit ? '由 LOG_TIMEZONE 显式指定' : '未指定 LOG_TIMEZONE，默认 UTC'">
+          时区：<b>{{ privacy.timeZone }}</b>{{ privacy.timeZoneExplicit ? '' : '（默认）' }}
         </span>
       </template>
     </div>
@@ -349,6 +351,7 @@ watch(events, (list) => {
           <LogRow
             :event="event"
             :compact="isNarrow"
+            :time-zone="displayTimeZone"
             :selected="event.id === selectedId"
             @select="select(event)"
             @close="closeDetail"
@@ -360,9 +363,11 @@ watch(events, (list) => {
               <h2 class="detail__title">事件详情</h2>
               <dl class="kv">
                 <dt>时间</dt>
-                <dd>{{ event.timestamp ?? '（无法解析）' }}</dd>
+                <dd :title="event.timestamp ?? ''">
+                  {{ event.timestamp === null ? '（无法解析）' : formatDateTime(event.timestamp, displayTimeZone) }}
+                </dd>
                 <dt>接收</dt>
-                <dd>{{ event.observedAt }}</dd>
+                <dd :title="event.observedAt">{{ formatDateTime(event.observedAt, displayTimeZone) }}</dd>
                 <dt>类型</dt>
                 <dd>{{ event.kind }} / {{ event.parseStatus }}</dd>
                 <dt>来源</dt>

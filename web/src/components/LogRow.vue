@@ -18,6 +18,8 @@ import type { LogEvent } from '../lib/wire'
 const props = defineProps<{
   event: LogEvent
   compact: boolean
+  /** 列表与详情统一使用的显示时区（服务端 LOG_TIMEZONE）。 */
+  timeZone: string
   /** 该行的事件详情正在下方展开。 */
   selected: boolean
 }>()
@@ -28,7 +30,9 @@ const emit = defineEmits<{
 }>()
 
 const timeLabel = computed(() =>
-  props.compact ? formatClock(props.event.timestamp) : formatTime(props.event.timestamp),
+  props.compact
+    ? formatClock(props.event.timestamp, props.timeZone)
+    : formatTime(props.event.timestamp, props.timeZone),
 )
 const body = computed(() => eventBody(props.event))
 const source = computed(() => sourceLabel(props.event))

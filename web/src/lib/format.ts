@@ -7,27 +7,105 @@ import type { LogEvent } from './wire'
 
 const pad2 = (n: number): string => (n < 10 ? `0${n}` : `${n}`)
 
+interface ZonedParts {
+  readonly year: string
+  readonly month: string
+  readonly day: string
+  readonly hour: string
+  readonly minute: string
+  readonly second: string
+  readonly ms: string
+}
+
+/**
+ * zonedParts 把 Date 拆成指定时区的年月日时分秒。
+ *
+ * 用 Intl 的 formatToParts 而不是 getHours()：getHours() 永远按浏览器本地时区，
+ * 页面上的「时区」一栏写的是服务端配置，两者必须同一个来源，否则同一个事件在
+ * 列表里是 07:36、在详情里是 23:36Z，用户只能靠猜。
+ *
+ * 时区名无效时回退浏览器本地，而不是抛错 —— 一个拼错的环境变量不该让整屏时间消失。
+ * 毫秒与时区无关，直接取 UTC 毫秒。
+ */
+function zonedParts(d: Date, timeZone?: string): ZonedParts {
+  const options: Intl.DateTimeFormatOptions = {
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hourCycle: 'h23',
+  }
+  if (timeZone !== undefined) options.timeZone = timeZone
+
+  let parts: Intl.DateTimeFormatPart[]
+  try {
+    parts = new Intl.DateTimeFormat('en-CA', options).formatToParts(d)
+  } catch {
+    // 无效时区（RangeError）：退回本地时区。
+    return timeZone === undefined ? nativeParts(d) : zonedParts(d)
+  }
+
+  const get = (type: string): string => parts.find((p) => p.type === type)?.value ?? ''
+  return {
+    year: get('year'),
+    month: get('month'),
+    day: get('day'),
+    hour: get('hour'),
+    minute: get('minute'),
+    second: get('second'),
+    ms: `${d.getUTCMilliseconds()}`.padStart(3, '0'),
+  }
+}
+
+function nativeParts(d: Date): ZonedParts {
+  return {
+    year: String(d.getFullYear()),
+    month: pad2(d.getMonth() + 1),
+    day: pad2(d.getDate()),
+    hour: pad2(d.getHours()),
+    minute: pad2(d.getMinutes()),
+    second: pad2(d.getSeconds()),
+    ms: `${d.getMilliseconds()}`.padStart(3, '0'),
+  }
+}
+
 /**
  * formatTime 把 RFC3339 时间显示为 `MM-DD HH:MM:SS.mmm`。
  *
- * 返回本地时区的时间；无法解析时返回原始字符串，绝不吞掉信息。
+ * 传入 timeZone 时按该时区显示（服务端 LOG_TIMEZONE）；省略时用浏览器本地时区。
+ * 无法解析时返回原始字符串，绝不吞掉信息。
  */
-export function formatTime(value: string | null): string {
+export function formatTime(value: string | null, timeZone?: string): string {
   if (value === null || value === '') return '—'
   const d = new Date(value)
   if (Number.isNaN(d.getTime())) return value
-  const ms = `${d.getMilliseconds()}`.padStart(3, '0')
-  return `${pad2(d.getMonth() + 1)}-${pad2(d.getDate())} ${pad2(d.getHours())}:${pad2(
-    d.getMinutes(),
-  )}:${pad2(d.getSeconds())}.${ms}`
+  const t = zonedParts(d, timeZone)
+  return `${t.month}-${t.day} ${t.hour}:${t.minute}:${t.second}.${t.ms}`
 }
 
 /** formatClock 只显示 `HH:MM:SS`，用于窄屏。 */
-export function formatClock(value: string | null): string {
+export function formatClock(value: string | null, timeZone?: string): string {
   if (value === null || value === '') return '—'
   const d = new Date(value)
   if (Number.isNaN(d.getTime())) return value
-  return `${pad2(d.getHours())}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}`
+  const t = zonedParts(d, timeZone)
+  return `${t.hour}:${t.minute}:${t.second}`
+}
+
+/**
+ * formatDateTime 显示完整的 `YYYY-MM-DD HH:MM:SS.mmm`，供事件详情使用。
+ *
+ * 与 formatTime 同一时区、同一精度，只是多一个年份 —— 详情里不再直接甩
+ * 原始 RFC3339 字符串。
+ */
+export function formatDateTime(value: string | null, timeZone?: string): string {
+  if (value === null || value === '') return '—'
+  const d = new Date(value)
+  if (Number.isNaN(d.getTime())) return value
+  const t = zonedParts(d, timeZone)
+  return `${t.year}-${t.month}-${t.day} ${t.hour}:${t.minute}:${t.second}.${t.ms}`
 }
 
 /** sourceLabel 组合地址与端口；没有地址时给出中文占位。 */

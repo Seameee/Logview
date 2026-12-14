@@ -9,7 +9,14 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { eventBody, formatTime, matchesQuery, sourceLabel } from '../src/lib/format.ts'
+import {
+  eventBody,
+  formatClock,
+  formatDateTime,
+  formatTime,
+  matchesQuery,
+  sourceLabel,
+} from '../src/lib/format.ts'
 import { EventWindow, MAX_EVENTS } from '../src/lib/window.ts'
 import {
   parseFrame,
@@ -168,6 +175,21 @@ test('formatTime 无法解析时保留原始值', () => {
   assert.equal(formatTime(null), '—')
   assert.equal(formatTime('2026-13-99'), '2026-13-99')
   assert.match(formatTime('2026-05-04T12:00:01.123Z'), /^\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.123$/)
+})
+
+test('时间按显式时区换算：UTC 与 Asia/Shanghai', () => {
+  // 同一个瞬间：UTC 23:36 → 上海次日 07:36。这就是截图里两行不一致的那条。
+  const utc = '2026-12-15T23:36:50.680258Z'
+  assert.equal(formatTime(utc, 'UTC'), '12-15 23:36:50.680')
+  assert.equal(formatTime(utc, 'Asia/Shanghai'), '12-16 07:36:50.680')
+  assert.equal(formatClock(utc, 'Asia/Shanghai'), '07:36:50')
+  assert.equal(formatDateTime(utc, 'Asia/Shanghai'), '2026-12-16 07:36:50.680')
+  assert.equal(formatDateTime(utc, 'UTC'), '2026-12-15 23:36:50.680')
+})
+
+test('时区名无效时回退本地时区而不是抛错', () => {
+  const v = formatTime('2026-12-15T23:36:50.680Z', 'Not/AZone')
+  assert.match(v, /^\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.680$/)
 })
 
 test('sourceLabel 与 eventBody 处理缺失字段', () => {
