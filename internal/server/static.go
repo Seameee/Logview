@@ -52,6 +52,11 @@ func (s *staticHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if strings.HasPrefix(name, "assets/") {
 		// 构建产物文件名带内容哈希，可长期缓存。
 		h.Set("Cache-Control", "public, max-age=31536000, immutable")
+	} else if strings.HasPrefix(name, "fonts/") {
+		// 字体文件名不带哈希，但仍然长期缓存：改字体内容必须换文件名
+		// （misans-regular-v2.woff2）。没有这条，每次刷新都要重新验证一遍字体，
+		// 那一次往返会落在首次绘制之后，页面就会先用系统字体画再换成 MiSans。
+		h.Set("Cache-Control", "public, max-age=31536000, immutable")
 	} else {
 		h.Set("Cache-Control", "no-cache")
 	}

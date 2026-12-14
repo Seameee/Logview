@@ -105,11 +105,17 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 }
 
 // isStaticPath 限定静态资源只在这几个前缀下。
+//
+// 这是最小暴露面：嵌入文件系统里有什么不代表能对外读什么。新增目录必须
+// 在这里显式放行，否则请求在进 staticHandler 之前就被 404 掉了。
 func isStaticPath(p string) bool {
 	if p == "/" || p == "/index.html" {
 		return true
 	}
-	return strings.HasPrefix(p, "/assets/") || p == "/favicon.svg" || p == "/favicon.ico"
+	return strings.HasPrefix(p, "/assets/") ||
+		strings.HasPrefix(p, "/fonts/") ||
+		p == "/favicon.svg" ||
+		p == "/favicon.ico"
 }
 
 func setSecurityHeaders(w http.ResponseWriter) {

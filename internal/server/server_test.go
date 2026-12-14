@@ -54,6 +54,11 @@ func TestRouteWhitelist(t *testing.T) {
 		{http.MethodGet, "/etc/passwd", http.StatusNotFound},
 		{http.MethodGet, "/var/log/0.log", http.StatusNotFound},
 		{http.MethodGet, "/api/unknown", http.StatusNotFound},
+		// 字体目录必须放行，否则页面只能回退到系统字体（FOUT 的另一种形态）。
+		{http.MethodGet, "/fonts/misans-regular.woff2", http.StatusOK},
+		// 但只放行已声明的目录：没列进 isStaticPath 的路径仍然 404。
+		{http.MethodGet, "/static/app.js", http.StatusNotFound},
+		{http.MethodGet, "/config.yaml", http.StatusNotFound},
 		{http.MethodGet, "/download", http.StatusNotFound},
 		{http.MethodPost, "/upload", http.StatusNotFound},
 		{http.MethodGet, "/shell", http.StatusNotFound},
@@ -488,6 +493,23 @@ func TestStaticHandlerContentTypesAndCaching(t *testing.T) {
 	}
 	if cc := rec.Header().Get("Cache-Control"); !strings.Contains(cc, "immutable") {
 		t.Fatalf("hashed asset cache = %q", cc)
+	}
+
+	// 字体也走 immutable：否则每次刷新都要重新验证一遍，那次往返会落在首次
+	// 绘制之后，页面就先用系统字体画再换成嵌入字体（FOUT）。
+	if err := os.MkdirAll(filepath.Join(dir, "fonts"), 0o700); err != nil {
+		t.Fatalf("mkdir: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "fonts", "misans-regular.woff2"), []byte("wOF2"), 0o600); err != nil {
+		t.Fatalf("write: %v", err)
+	}
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/fonts/misans-regular.woff2", nil))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("font code = %d", rec.Code)
+	}
+	if cc := rec.Header().Get("Cache-Control"); !strings.Contains(cc, "immutable") {
+		t.Fatalf("font cache = %q, want immutable", cc)
 	}
 
 	rec = httptest.NewRecorder()

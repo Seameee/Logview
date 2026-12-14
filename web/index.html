@@ -7,6 +7,25 @@
     <meta name="color-scheme" content="dark light" />
     <title>Logview</title>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <!-- 字体在样式表里声明，但浏览器要等到有文本用到它们才开始下载；那段时间
+         页面已经用系统字体画完了，字体到了再换 —— 刷新时看到的就是这次重排。
+         preload 让两个真正参与首屏的字重和 CSS 一起开始下载。
+         crossorigin 必须写：字体的 CORS 模式与普通资源不同，缺了它这个 preload
+         会被浏览器直接忽略。medium 字重不预载，它只影响标题，晚到也不换。 -->
+    <link
+      rel="preload"
+      href="/fonts/misans-regular.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link
+      rel="preload"
+      href="/fonts/maple-mono-regular.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
   </head>
   <body>
     <div id="app"></div>
